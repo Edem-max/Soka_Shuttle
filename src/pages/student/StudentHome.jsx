@@ -3,6 +3,7 @@ import { collection, query, where, onSnapshot, addDoc, serverTimestamp } from 'f
 import { db } from '../../lib/firebase'
 import { useAuth } from '../../context/AuthContext'
 import NavBar from '../../components/layout/NavBar'
+import SwipeToDismiss from '../../components/layout/SwipeToDismiss'
 
 const STATUS_COLORS = {
   active: 'bg-green-100 text-success border-success/30',
@@ -37,6 +38,7 @@ export default function StudentHome() {
   const [shuttles, setShuttles] = useState([])
   const [activeAlerts, setActiveAlerts] = useState([])
   const [dismissed, setDismissed] = useState(new Set())
+  const [dismissedAnnouncements, setDismissedAnnouncements] = useState(new Set())
   const [showCrowdModal, setShowCrowdModal] = useState(false)
   const [crowdForm, setCrowdForm] = useState({ stop: STOP_LOCATIONS[0], count: '' })
   const [crowdSent, setCrowdSent] = useState(false)
@@ -68,6 +70,7 @@ export default function StudentHome() {
     : currentHour >= 8 && currentHour < 22
 
   const visibleAlerts = activeAlerts.filter((a) => !dismissed.has(a.id))
+  const visibleAnnouncements = announcements.filter((a) => !dismissedAnnouncements.has(a.id))
 
   const handleCrowdSubmit = async (e) => {
     e.preventDefault()
@@ -103,42 +106,49 @@ export default function StudentHome() {
       <NavBar />
 
       {/* Announcement banners */}
-      {announcements.map((a) => (
-        <div key={a.id} className="bg-navy/95 text-white px-4 py-3 flex items-start justify-between border-b border-white/10">
-          <div>
-            <span className="font-semibold text-sm text-gold">{a.title}</span>
-            <p className="text-sm mt-0.5 text-white/80">{a.message}</p>
+      {visibleAnnouncements.map((a) => (
+        <SwipeToDismiss
+          key={a.id}
+          onDismiss={() => setDismissedAnnouncements((s) => new Set([...s, a.id]))}
+        >
+          <div className="bg-navy/95 text-white px-4 py-3 flex items-start justify-between border-b border-white/10">
+            <div>
+              <span className="font-semibold text-sm text-gold">{a.title}</span>
+              <p className="text-sm mt-0.5 text-white/80">{a.message}</p>
+            </div>
           </div>
-        </div>
+        </SwipeToDismiss>
       ))}
 
       {/* Active alert banners */}
       {visibleAlerts.map((alert) => (
-        <div
+        <SwipeToDismiss
           key={alert.id}
-          className={`border-b-2 px-4 py-3 flex items-start justify-between ${ALERT_BANNER[alert.type]}`}
+          onDismiss={() => setDismissed((s) => new Set([...s, alert.id]))}
         >
-          <div>
-            <span className="font-semibold text-sm">{ALERT_LABEL[alert.type]}</span>
-            {alert.message && <p className="text-sm mt-0.5">{alert.message}</p>}
-            {(alert.unavailableFrom || alert.resumeAt) && (
-              <p className="text-xs mt-0.5 opacity-70">
-                {alert.unavailableFrom && `From ${alert.unavailableFrom}`}
-                {alert.unavailableFrom && alert.resumeAt && ' → '}
-                {alert.resumeAt && `Resumes at ${alert.resumeAt}`}
-              </p>
-            )}
-            {alert.estimatedDuration && (
-              <p className="text-xs mt-0.5 opacity-70">Est. delay: {alert.estimatedDuration}</p>
-            )}
+          <div className={`border-b-2 px-4 py-3 flex items-start justify-between ${ALERT_BANNER[alert.type]}`}>
+            <div>
+              <span className="font-semibold text-sm">{ALERT_LABEL[alert.type]}</span>
+              {alert.message && <p className="text-sm mt-0.5">{alert.message}</p>}
+              {(alert.unavailableFrom || alert.resumeAt) && (
+                <p className="text-xs mt-0.5 opacity-70">
+                  {alert.unavailableFrom && `From ${alert.unavailableFrom}`}
+                  {alert.unavailableFrom && alert.resumeAt && ' → '}
+                  {alert.resumeAt && `Resumes at ${alert.resumeAt}`}
+                </p>
+              )}
+              {alert.estimatedDuration && (
+                <p className="text-xs mt-0.5 opacity-70">Est. delay: {alert.estimatedDuration}</p>
+              )}
+            </div>
+            <button
+              onClick={() => setDismissed((s) => new Set([...s, alert.id]))}
+              className="ml-4 text-lg leading-none opacity-60 hover:opacity-100"
+            >
+              ×
+            </button>
           </div>
-          <button
-            onClick={() => setDismissed((s) => new Set([...s, alert.id]))}
-            className="ml-4 text-lg leading-none opacity-60 hover:opacity-100"
-          >
-            ×
-          </button>
-        </div>
+        </SwipeToDismiss>
       ))}
 
       <main className="max-w-2xl mx-auto px-4 py-8">

@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext'
 import ProtectedRoute from './components/layout/ProtectedRoute'
+import BottomNav from './components/layout/BottomNav'
 
 import Login from './pages/Login'
 import StudentHome from './pages/student/StudentHome'
@@ -17,6 +18,7 @@ export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
+        <div className="pb-16 sm:pb-0">
         <Routes>
           <Route path="/login" element={<Login />} />
 
@@ -34,6 +36,8 @@ export default function App() {
 
           <Route path="*" element={<Navigate to="/login" replace />} />
         </Routes>
+        </div>
+        <BottomNav />
       </BrowserRouter>
     </AuthProvider>
   )
