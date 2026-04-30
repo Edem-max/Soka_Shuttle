@@ -1,0 +1,20 @@
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Outfit:wght@300;400;500;600&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --color-navy: #0d1b2a;
+  --color-gold: #c8a84b;
+  --color-cream: #f8f4ec;
+  --color-success: #1e7f5e;
+  --color-warning: #b45309;
+  --color-error: #c0392b;
+
+  --font-display: 'Playfair Display', serif;
+  --font-body: 'Outfit', sans-serif;
+}
+
+body {
+  font-family: var(--font-body);
+  background-color: var(--color-cream);
+  margin: 0;
+}

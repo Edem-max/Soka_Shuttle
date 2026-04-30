@@ -1,0 +1,133 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper functions
+    function isAuth() {
+      return request.auth != null;
+    }
+
+    function isSokaEmail() {
+      return request.auth.token.email.matches('.*@soka\\.edu$');
+    }
+
+    function myRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    function myShuttleId() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.shuttleId;
+    }
+
+    function isStudent() { return isAuth() && isSokaEmail() && myRole() == 'student'; }
+    function isDriver()  { return isAuth() && isSokaEmail() && myRole() == 'driver'; }
+    function isAdmin()   { return isAuth() && isSokaEmail() && myRole() == 'admin'; }
+
+    // ── Users ──────────────────────────────────────────────────────────────
+    match /users/{userId} {
+      // Each user can read their own profile; admins can read all
+      allow read: if (isAuth() && request.auth.uid == userId) || isAdmin();
+
+      // Only the user themselves can create their own profile, and only with a soka.edu email
+      allow create: if isAuth()
+        && request.auth.uid == userId
+        && isSokaEmail()
+        && request.resource.data.email == request.auth.token.email;
+
+      // Users can update their own profile but cannot change their role
+      allow update: if isAuth()
+        && request.auth.uid == userId
+        && request.resource.data.role == resource.data.role;
+
+      // Admins can update shuttleId on driver accounts only
+      allow update: if isAdmin()
+        && resource.data.role == 'driver'
+        && request.resource.data.role == 'driver';
+    }
+
+    // ── Shuttles ───────────────────────────────────────────────────────────
+    match /shuttles/{shuttleId} {
+      // Everyone logged in can see shuttle status
+      allow read: if isAuth() && isSokaEmail();
+      // Only admins can add or edit shuttle documents
+      allow write: if isAdmin();
+    }
+
+    // ── Ride Requests ──────────────────────────────────────────────────────
+    match /requests/{requestId} {
+      // Students can read only their own requests
+      allow read: if isStudent() && resource.data.studentId == request.auth.uid;
+
+      // Drivers can read requests assigned to their shuttle
+      allow read: if isDriver()
+        && resource.data.assignedShuttleId == myShuttleId();
+
+      // Admins can read all requests
+      allow read: if isAdmin();
+
+      // Students can submit new requests (status must start as 'pending')
+      allow create: if isStudent()
+        && request.resource.data.studentId == request.auth.uid
+        && request.resource.data.status == 'pending';
+
+      // Students can cancel only their own pending requests
+      allow update: if isStudent()
+        && resource.data.studentId == request.auth.uid
+        && resource.data.status == 'pending'
+        && request.resource.data.status == 'cancelled';
+
+      // Admins can approve or deny (update status, assign shuttle)
+      allow update: if isAdmin();
+    }
+
+    // ── Driver Alerts ──────────────────────────────────────────────────────
+    match /alerts/{alertId} {
+      // All authenticated soka.edu users can read alerts
+      allow read: if isAuth() && isSokaEmail();
+
+      // Drivers can only create alerts for their own shuttle
+      allow create: if isDriver()
+        && request.resource.data.driverId == request.auth.uid
+        && request.resource.data.shuttleId == myShuttleId();
+
+      // Drivers can update (e.g. deactivate) their own alerts
+      allow update: if isDriver()
+        && resource.data.driverId == request.auth.uid;
+    }
+
+    // ── Cancellation Requests ──────────────────────────────────────────────
+    match /cancellationRequests/{id} {
+      allow read: if isAdmin();
+      allow create: if isStudent()
+        && request.resource.data.studentId == request.auth.uid;
+      allow update: if isAdmin();
+    }
+
+    // ── Announcements ──────────────────────────────────────────────────────
+    match /announcements/{id} {
+      allow read: if isAuth() && isSokaEmail();
+      allow create: if isAdmin();
+      allow update: if isAdmin();
+    }
+
+    // ── Crowd Alerts ───────────────────────────────────────────────────────
+    match /crowdAlerts/{alertId} {
+      // Drivers and admins can see crowd reports
+      allow read: if isDriver() || isAdmin();
+
+      // Students can submit a crowd report for themselves
+      allow create: if isStudent()
+        && request.resource.data.studentId == request.auth.uid
+        && request.resource.data.count is int
+        && request.resource.data.count >= 1;
+
+      // Drivers can acknowledge a report (status → acknowledged only)
+      allow update: if isDriver()
+        && request.resource.data.status == 'acknowledged'
+        && resource.data.status == 'active';
+
+      // Admins can update anything
+      allow update: if isAdmin();
+    }
+  }
+}
