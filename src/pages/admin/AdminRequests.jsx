@@ -3,6 +3,8 @@ import { collection, query, orderBy, onSnapshot, updateDoc, doc, serverTimestamp
 import { db } from '../../lib/firebase'
 import { useAuth } from '../../context/AuthContext'
 import NavBar from '../../components/layout/NavBar'
+import { RequestRowSkeleton } from '../../components/ui/Skeleton'
+import { useToast } from '../../context/ToastContext'
 
 const STATUS_COLORS = {
   pending:              'bg-amber-100 text-warning border-warning/30',
@@ -24,12 +26,12 @@ const ALL_STATUSES = ['all', 'pending', 'approved', 'denied', 'cancelled', 'canc
 
 export default function AdminRequests() {
   const { user } = useAuth()
+  const toast = useToast()
   const [requests, setRequests] = useState([])
   const [selected, setSelected] = useState(null)
   const [shuttleId, setShuttleId] = useState('')
   const [loading, setLoading] = useState(true)
   const [acting, setActing] = useState(false)
-  const [actError, setActError] = useState('')
 
   // Filter & search state
   const [search, setSearch] = useState('')
@@ -66,7 +68,6 @@ export default function AdminRequests() {
   const act = async (status) => {
     if (!selected) return
     setActing(true)
-    setActError('')
     try {
       await updateDoc(doc(db, 'requests', selected.id), {
         status,
@@ -76,8 +77,10 @@ export default function AdminRequests() {
       })
       setSelected(null)
       setShuttleId('')
+      if (status === 'approved') toast.success('Request approved ✓')
+      else toast.info('Request denied')
     } catch {
-      setActError('Failed to update request. Please try again.')
+      toast.error('Failed to update request. Please try again.')
     } finally {
       setActing(false)
     }
@@ -139,8 +142,11 @@ export default function AdminRequests() {
         </div>
 
         {loading ? (
-          <div className="flex justify-center py-12">
-            <div className="w-8 h-8 border-4 border-gold border-t-transparent rounded-full animate-spin" />
+          <div className="space-y-2" aria-busy="true" aria-label="Loading requests…">
+            <RequestRowSkeleton />
+            <RequestRowSkeleton />
+            <RequestRowSkeleton />
+            <RequestRowSkeleton />
           </div>
         ) : filtered.length === 0 ? (
           <div className="text-center py-16 text-navy/40">
@@ -205,11 +211,6 @@ export default function AdminRequests() {
                     <option value="shuttle-2">Shuttle Two</option>
                   </select>
                 </div>
-                {actError && (
-                  <p className="text-sm text-error bg-red-50 border border-error/30 rounded-lg px-3 py-2 mb-3">
-                    {actError}
-                  </p>
-                )}
                 <div className="flex gap-3">
                   <button onClick={() => act('approved')} disabled={acting} className="flex-1 bg-success text-white py-2 rounded-lg font-medium hover:opacity-90 disabled:opacity-50">
                     Approve

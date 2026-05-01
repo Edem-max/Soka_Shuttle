@@ -3,6 +3,7 @@ import { collection, query, where, onSnapshot, updateDoc, doc, serverTimestamp }
 import { db } from '../../lib/firebase'
 import { useAuth } from '../../context/AuthContext'
 import NavBar from '../../components/layout/NavBar'
+import { ScheduleRowSkeleton } from '../../components/ui/Skeleton'
 
 export default function DriverSchedule() {
   const { user, profile } = useAuth()
@@ -122,8 +123,9 @@ export default function DriverSchedule() {
         {/* Special requests today */}
         <h2 className="font-semibold text-navy mb-3">Special Requests Today</h2>
         {loading ? (
-          <div className="flex justify-center py-8">
-            <div className="w-8 h-8 border-4 border-gold border-t-transparent rounded-full animate-spin" />
+          <div className="space-y-3" aria-busy="true" aria-label="Loading schedule…">
+            <ScheduleRowSkeleton />
+            <ScheduleRowSkeleton />
           </div>
         ) : specials.length === 0 ? (
           <div className="text-center py-12 text-navy/40 bg-white rounded-xl border border-navy/10">

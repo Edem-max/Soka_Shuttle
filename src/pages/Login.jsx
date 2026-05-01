@@ -3,6 +3,7 @@ import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'fire
 import { doc, setDoc, getDoc } from 'firebase/firestore'
 import { useNavigate } from 'react-router-dom'
 import { auth, db } from '../lib/firebase'
+import { useToast } from '../context/ToastContext'
 
 const ROLE_REDIRECTS = {
   student: '/student/home',
@@ -13,18 +14,17 @@ const ROLE_REDIRECTS = {
 export default function Login() {
   const [mode, setMode] = useState('login') // 'login' | 'register'
   const [form, setForm] = useState({ name: '', email: '', password: '', role: 'student' })
-  const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const navigate = useNavigate()
+  const toast = useToast()
 
   const set = (field) => (e) => setForm((f) => ({ ...f, [field]: e.target.value }))
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    setError('')
 
     if (!form.email.endsWith('@soka.edu')) {
-      setError('Only @soka.edu email addresses are allowed.')
+      toast.error('Only @soka.edu email addresses are allowed.')
       return
     }
 
@@ -47,7 +47,7 @@ export default function Login() {
         navigate(ROLE_REDIRECTS[role])
       }
     } catch (err) {
-      setError(err.message.replace('Firebase: ', ''))
+      toast.error(err.message.replace('Firebase: ', ''))
     } finally {
       setLoading(false)
     }
@@ -66,7 +66,7 @@ export default function Login() {
             {['login', 'register'].map((m) => (
               <button
                 key={m}
-                onClick={() => { setMode(m); setError('') }}
+                onClick={() => setMode(m)}
                 className={`flex-1 py-2 text-sm font-medium capitalize transition-colors ${
                   mode === m ? 'bg-navy text-white' : 'text-navy/60 hover:text-navy'
                 }`}
@@ -128,12 +128,6 @@ export default function Login() {
                 placeholder="••••••••"
               />
             </div>
-
-            {error && (
-              <p className="text-sm text-error bg-red-50 border border-error/30 rounded-lg px-3 py-2">
-                {error}
-              </p>
-            )}
 
             <button
               type="submit"

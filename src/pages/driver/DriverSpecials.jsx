@@ -3,6 +3,7 @@ import { collection, query, where, orderBy, onSnapshot } from 'firebase/firestor
 import { db } from '../../lib/firebase'
 import { useAuth } from '../../context/AuthContext'
 import NavBar from '../../components/layout/NavBar'
+import { ScheduleRowSkeleton } from '../../components/ui/Skeleton'
 
 export default function DriverSpecials() {
   const { profile } = useAuth()
@@ -45,8 +46,9 @@ export default function DriverSpecials() {
         <h1 className="font-display text-3xl font-bold text-navy mb-6">Assigned Special Requests</h1>
 
         {loading ? (
-          <div className="flex justify-center py-12">
-            <div className="w-8 h-8 border-4 border-gold border-t-transparent rounded-full animate-spin" />
+          <div className="space-y-3" aria-busy="true" aria-label="Loading specials…">
+            <ScheduleRowSkeleton />
+            <ScheduleRowSkeleton />
           </div>
         ) : requests.length === 0 ? (
           <div className="text-center py-16 text-navy/40">No approved specials assigned to your shuttle.</div>

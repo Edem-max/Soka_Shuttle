@@ -3,6 +3,7 @@ import { collection, addDoc, serverTimestamp } from 'firebase/firestore'
 import { db } from '../../lib/firebase'
 import { useAuth } from '../../context/AuthContext'
 import NavBar from '../../components/layout/NavBar'
+import { useToast } from '../../context/ToastContext'
 
 function getMinDate() {
   const d = new Date()
@@ -33,8 +34,8 @@ export default function RequestForm() {
     notes: '',
   })
   const [error, setError] = useState('')
-  const [success, setSuccess] = useState(false)
   const [loading, setLoading] = useState(false)
+  const toast = useToast()
 
   const set = (field) => (e) => setForm((f) => ({ ...f, [field]: e.target.value }))
 
@@ -70,10 +71,10 @@ export default function RequestForm() {
         reviewedAt: null,
         reviewedBy: null,
       })
-      setSuccess(true)
+      toast.success('Request submitted ✓')
       setForm({ pickupLocation: '', destination: '', date: '', time: '', passengers: 1, notes: '' })
     } catch {
-      setError('Failed to submit request. Please try again.')
+      toast.error('Failed to submit request. Please try again.')
     } finally {
       setLoading(false)
     }
@@ -87,13 +88,6 @@ export default function RequestForm() {
         <p className="text-sm text-navy/60 mb-6">
           Destinations must be within 5 miles of campus · Requests require 48+ hours advance notice
         </p>
-
-        {success && (
-          <div className="mb-4 bg-green-50 border border-success/30 text-success rounded-lg px-4 py-3 text-sm">
-            Request submitted! An admin will review it shortly.
-            <button className="ml-2 underline" onClick={() => setSuccess(false)}>Submit another</button>
-          </div>
-        )}
 
         <form onSubmit={handleSubmit} className="bg-white rounded-xl shadow-sm border border-navy/10 p-6 space-y-4">
           <Field label="Pickup Location" required>

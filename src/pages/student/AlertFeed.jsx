@@ -3,6 +3,7 @@ import { collection, query, orderBy, onSnapshot } from 'firebase/firestore'
 import { db } from '../../lib/firebase'
 import NavBar from '../../components/layout/NavBar'
 import SwipeToDismiss from '../../components/layout/SwipeToDismiss'
+import { AlertHistoryCardSkeleton } from '../../components/ui/Skeleton'
 
 const ALERT_STYLES = {
   unavailable: 'bg-red-50 border-error/30 text-error',
@@ -33,8 +34,10 @@ export default function AlertFeed() {
         <h1 className="font-display text-3xl font-bold text-navy mb-6">Alert History</h1>
 
         {loading ? (
-          <div className="flex justify-center py-12">
-            <div className="w-8 h-8 border-4 border-gold border-t-transparent rounded-full animate-spin" />
+          <div className="space-y-3" aria-busy="true" aria-label="Loading alerts…">
+            <AlertHistoryCardSkeleton />
+            <AlertHistoryCardSkeleton />
+            <AlertHistoryCardSkeleton />
           </div>
         ) : alerts.length === 0 ? (
           <div className="text-center py-16 text-navy/40">No alerts have been sent yet.</div>

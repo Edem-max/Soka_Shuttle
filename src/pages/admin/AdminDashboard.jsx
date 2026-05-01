@@ -3,6 +3,8 @@ import { collection, query, where, onSnapshot, doc, updateDoc, writeBatch, addDo
 import { db } from '../../lib/firebase'
 import { useAuth } from '../../context/AuthContext'
 import NavBar from '../../components/layout/NavBar'
+import { AdminStatSkeleton, ShuttleCardSkeleton, AdminDriverRowSkeleton } from '../../components/ui/Skeleton'
+import { useToast } from '../../context/ToastContext'
 
 const STATUS_COLORS = {
   active:      'bg-green-100 text-success border-success/30',
@@ -18,28 +20,29 @@ const SHUTTLE_OPTIONS = [
 
 export default function AdminDashboard() {
   const { user, profile } = useAuth()
-  const [shuttles, setShuttles]                 = useState([])
-  const [drivers, setDrivers]                   = useState([])
-  const [cancellations, setCancellations]       = useState([])
-  const [pendingCount, setPendingCount]         = useState(0)
-  const [todayApproved, setTodayApproved]       = useState(0)
-  const [assigning, setAssigning]               = useState(null)
-  const [assignError, setAssignError]           = useState('')
-  const [cancelActing, setCancelActing]         = useState(null)
-  const [cancelError, setCancelError]           = useState('')
+  const toast = useToast()
+  const [loading, setLoading]             = useState(true)
+  const [shuttles, setShuttles]           = useState([])
+  const [drivers, setDrivers]             = useState([])
+  const [cancellations, setCancellations] = useState([])
+  const [pendingCount, setPendingCount]   = useState(0)
+  const [todayApproved, setTodayApproved] = useState(0)
+  const [assigning, setAssigning]         = useState(null)
+  const [cancelActing, setCancelActing]   = useState(null)
 
   // Announcements
   const [announcements, setAnnouncements]       = useState([])
   const [announcementForm, setAnnouncementForm] = useState({ title: '', message: '' })
-  const [posting, setPosting]                   = useState(false)
-  const [postError, setPostError]               = useState('')
-  const [showAnnForm, setShowAnnForm]           = useState(false)
+  const [posting, setPosting]       = useState(false)
+  const [showAnnForm, setShowAnnForm] = useState(false)
 
   const today = new Date().toISOString().split('T')[0]
 
   useEffect(() => {
-    const unsub1 = onSnapshot(collection(db, 'shuttles'), (snap) =>
-      setShuttles(snap.docs.map((d) => ({ id: d.id, ...d.data() }))))
+    const unsub1 = onSnapshot(collection(db, 'shuttles'), (snap) => {
+      setShuttles(snap.docs.map((d) => ({ id: d.id, ...d.data() })))
+      setLoading(false)
+    })
     const unsub2 = onSnapshot(
       query(collection(db, 'requests'), where('status', '==', 'pending')),
       (snap) => setPendingCount(snap.size))
@@ -63,7 +66,6 @@ export default function AdminDashboard() {
   // Assign driver to shuttle
   const assignDriver = async (driver, newShuttleId) => {
     setAssigning(driver.id)
-    setAssignError('')
     try {
       const batch = writeBatch(db)
       if (driver.shuttleId) {
@@ -74,8 +76,9 @@ export default function AdminDashboard() {
       }
       batch.update(doc(db, 'users', driver.id), { shuttleId: newShuttleId || null })
       await batch.commit()
+      toast.success(`${driver.name} assigned ✓`)
     } catch {
-      setAssignError(`Failed to assign ${driver.name}. Please try again.`)
+      toast.error(`Failed to assign ${driver.name}. Please try again.`)
     } finally {
       setAssigning(null)
     }
@@ -84,7 +87,6 @@ export default function AdminDashboard() {
   // Confirm or dismiss a cancellation request
   const actOnCancellation = async (cr, action) => {
     setCancelActing(cr.id)
-    setCancelError('')
     try {
       const batch = writeBatch(db)
       batch.update(doc(db, 'cancellationRequests', cr.id), {
@@ -94,13 +96,14 @@ export default function AdminDashboard() {
       })
       if (action === 'confirmed') {
         batch.update(doc(db, 'requests', cr.requestId), { status: 'cancelled', cancelledAt: serverTimestamp() })
+        toast.success('Cancellation confirmed')
       } else {
-        // dismissed — restore to approved
         batch.update(doc(db, 'requests', cr.requestId), { status: 'approved' })
+        toast.info('Cancellation dismissed')
       }
       await batch.commit()
     } catch {
-      setCancelError('Failed to process cancellation. Please try again.')
+      toast.error('Failed to process cancellation. Please try again.')
     } finally {
       setCancelActing(null)
     }
@@ -111,7 +114,6 @@ export default function AdminDashboard() {
     e.preventDefault()
     if (!announcementForm.title.trim() || !announcementForm.message.trim()) return
     setPosting(true)
-    setPostError('')
     try {
       await addDoc(collection(db, 'announcements'), {
         title: announcementForm.title.trim(),
@@ -122,8 +124,9 @@ export default function AdminDashboard() {
       })
       setAnnouncementForm({ title: '', message: '' })
       setShowAnnForm(false)
+      toast.success('Announcement posted ✓')
     } catch {
-      setPostError('Failed to post announcement. Please try again.')
+      toast.error('Failed to post announcement. Please try again.')
     } finally {
       setPosting(false)
     }
@@ -142,10 +145,16 @@ export default function AdminDashboard() {
         <h1 className="font-display text-3xl font-bold text-navy mb-6">Admin Dashboard</h1>
 
         {/* Stats */}
-        <div className="grid grid-cols-3 gap-4 mb-8">
-          <StatCard label="Pending Requests" value={pendingCount} color="text-warning" />
-          <StatCard label="Approved Today" value={todayApproved} color="text-success" />
-          <StatCard label="Trips Today" value={tripsToday} color="text-navy" />
+        <div className="grid grid-cols-3 gap-4 mb-8" aria-busy={loading}>
+          {loading ? (
+            <><AdminStatSkeleton /><AdminStatSkeleton /><AdminStatSkeleton /></>
+          ) : (
+            <>
+              <StatCard label="Pending Requests" value={pendingCount} color="text-warning" />
+              <StatCard label="Approved Today" value={todayApproved} color="text-success" />
+              <StatCard label="Trips Today" value={tripsToday} color="text-navy" />
+            </>
+          )}
         </div>
 
         {/* Cancellation Requests */}
@@ -155,9 +164,6 @@ export default function AdminDashboard() {
               Cancellation Requests
               <span className="bg-error text-white text-xs px-2 py-0.5 rounded-full">{cancellations.length}</span>
             </h2>
-            {cancelError && (
-              <p className="text-sm text-error bg-red-50 border border-error/30 rounded-lg px-3 py-2 mb-3">{cancelError}</p>
-            )}
             <div className="space-y-3">
               {cancellations.map((cr) => (
                 <div key={cr.id} className="bg-white rounded-xl border-2 border-error/20 p-4">
@@ -224,7 +230,6 @@ export default function AdminDashboard() {
                   className="w-full border border-navy/20 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gold resize-none"
                 />
               </div>
-              {postError && <p className="text-sm text-error">{postError}</p>}
               <button
                 type="submit"
                 disabled={posting}
@@ -260,8 +265,10 @@ export default function AdminDashboard() {
 
         {/* Fleet Status */}
         <h2 className="font-semibold text-navy mb-3">Fleet Status</h2>
-        <div className="grid gap-4 sm:grid-cols-2 mb-8">
-          {shuttles.map((s) => (
+        <div className="grid gap-4 sm:grid-cols-2 mb-8" aria-busy={loading}>
+          {loading ? (
+            <><ShuttleCardSkeleton /><ShuttleCardSkeleton /></>
+          ) : shuttles.map((s) => (
             <div key={s.id} className="bg-white rounded-xl border border-navy/10 shadow-sm p-5">
               <div className="flex items-center justify-between mb-2">
                 <h3 className="font-display font-semibold text-navy">{s.name}</h3>
@@ -280,10 +287,12 @@ export default function AdminDashboard() {
           <h2 className="font-semibold text-navy">Driver Assignment</h2>
           <span className="text-xs text-navy/40">{drivers.length} driver{drivers.length !== 1 ? 's' : ''}</span>
         </div>
-        {assignError && (
-          <p className="text-sm text-error bg-red-50 border border-error/30 rounded-lg px-3 py-2 mb-3">{assignError}</p>
-        )}
-        {drivers.length === 0 ? (
+        {loading ? (
+          <div className="space-y-2" aria-busy="true" aria-label="Loading drivers…">
+            <AdminDriverRowSkeleton />
+            <AdminDriverRowSkeleton />
+          </div>
+        ) : drivers.length === 0 ? (
           <div className="text-center py-10 text-navy/40 bg-white rounded-xl border border-navy/10">
             No driver accounts found.
           </div>

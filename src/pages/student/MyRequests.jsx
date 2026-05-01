@@ -3,6 +3,8 @@ import { collection, query, where, orderBy, onSnapshot, doc, updateDoc, addDoc, 
 import { db } from '../../lib/firebase'
 import { useAuth } from '../../context/AuthContext'
 import NavBar from '../../components/layout/NavBar'
+import { RequestRowSkeleton } from '../../components/ui/Skeleton'
+import { useToast } from '../../context/ToastContext'
 
 const STATUS = {
   pending:              'bg-amber-100 text-warning border-warning/30',
@@ -24,19 +26,18 @@ const SHUTTLE_NAMES = { 'shuttle-1': 'Shuttle One', 'shuttle-2': 'Shuttle Two' }
 
 export default function MyRequests() {
   const { user, profile } = useAuth()
+  const toast = useToast()
   const [requests, setRequests] = useState([])
   const [loading, setLoading] = useState(true)
 
   // Pending cancel state
-  const [confirmId, setConfirmId]     = useState(null)
-  const [cancelling, setCancelling]   = useState(null)
-  const [cancelError, setCancelError] = useState('')
+  const [confirmId, setConfirmId]   = useState(null)
+  const [cancelling, setCancelling] = useState(null)
 
   // Approved cancellation request state
-  const [cancelModal, setCancelModal]   = useState(null) // request object
+  const [cancelModal, setCancelModal]   = useState(null)
   const [cancelReason, setCancelReason] = useState('')
   const [submitting, setSubmitting]     = useState(false)
-  const [submitError, setSubmitError]   = useState('')
 
   useEffect(() => {
     const q = query(
@@ -53,15 +54,15 @@ export default function MyRequests() {
   // Cancel a pending request directly
   const cancelPending = async (id) => {
     setCancelling(id)
-    setCancelError('')
     try {
       await updateDoc(doc(db, 'requests', id), {
         status: 'cancelled',
         cancelledAt: serverTimestamp(),
       })
       setConfirmId(null)
+      toast.success('Ride request cancelled')
     } catch {
-      setCancelError('Failed to cancel request. Please try again.')
+      toast.error('Failed to cancel request. Please try again.')
     } finally {
       setCancelling(null)
     }
@@ -72,7 +73,6 @@ export default function MyRequests() {
     e.preventDefault()
     if (!cancelReason.trim()) return
     setSubmitting(true)
-    setSubmitError('')
     try {
       await addDoc(collection(db, 'cancellationRequests'), {
         requestId: cancelModal.id,
@@ -94,8 +94,9 @@ export default function MyRequests() {
       })
       setCancelModal(null)
       setCancelReason('')
+      toast.success('Cancellation request submitted')
     } catch {
-      setSubmitError('Failed to submit request. Please try again.')
+      toast.error('Failed to submit request. Please try again.')
     } finally {
       setSubmitting(false)
     }
@@ -107,15 +108,11 @@ export default function MyRequests() {
       <main className="max-w-2xl mx-auto px-4 py-8">
         <h1 className="font-display text-3xl font-bold text-navy mb-6">My Requests</h1>
 
-        {cancelError && (
-          <p className="text-sm text-error bg-red-50 border border-error/30 rounded-lg px-3 py-2 mb-4">
-            {cancelError}
-          </p>
-        )}
-
         {loading ? (
-          <div className="flex justify-center py-12">
-            <div className="w-8 h-8 border-4 border-gold border-t-transparent rounded-full animate-spin" />
+          <div className="space-y-3" aria-busy="true" aria-label="Loading requests…">
+            <RequestRowSkeleton />
+            <RequestRowSkeleton />
+            <RequestRowSkeleton />
           </div>
         ) : requests.length === 0 ? (
           <div className="text-center py-16 text-navy/40">
@@ -174,7 +171,7 @@ export default function MyRequests() {
                 {r.status === 'approved' && (
                   <div className="mt-3 border-t border-navy/10 pt-3">
                     <button
-                      onClick={() => { setCancelModal(r); setCancelReason(''); setSubmitError('') }}
+                      onClick={() => { setCancelModal(r); setCancelReason('') }}
                       className="text-xs text-error/70 hover:text-error transition-colors"
                     >
                       Request cancellation
@@ -218,11 +215,6 @@ export default function MyRequests() {
                   className="w-full border border-navy/20 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gold resize-none"
                 />
               </div>
-              {submitError && (
-                <p className="text-sm text-error bg-red-50 border border-error/30 rounded-lg px-3 py-2">
-                  {submitError}
-                </p>
-              )}
               <p className="text-xs text-navy/40">An admin will review your request and confirm the cancellation.</p>
               <button
                 type="submit"

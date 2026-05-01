@@ -3,6 +3,7 @@ import { collection, addDoc, query, where, orderBy, onSnapshot, serverTimestamp,
 import { db } from '../../lib/firebase'
 import { useAuth } from '../../context/AuthContext'
 import NavBar from '../../components/layout/NavBar'
+import { useToast } from '../../context/ToastContext'
 
 const ALERT_STYLES = {
   unavailable: 'bg-red-50 border-error/30 text-error',
@@ -28,9 +29,8 @@ export default function DriverAlert() {
     resumeAt: '',
   })
   const [history, setHistory] = useState([])
+  const toast = useToast()
   const [loading, setLoading] = useState(false)
-  const [sent, setSent] = useState(false)
-  const [sendError, setSendError] = useState('')
 
   const set = (field) => (e) => setForm((f) => ({ ...f, [field]: e.target.value }))
 
@@ -61,7 +61,6 @@ export default function DriverAlert() {
     e.preventDefault()
     if (!form.message.trim()) return
     setLoading(true)
-    setSendError('')
     try {
       if (form.type === 'back') {
         const prevActives = history.filter((a) => a.active)
@@ -79,10 +78,10 @@ export default function DriverAlert() {
         sentAt: serverTimestamp(),
         active: form.type !== 'back',
       })
-      setSent(true)
+      toast.success('Alert sent to students ✓')
       setForm({ type: 'delayed', message: '', estimatedDuration: '', unavailableFrom: '', resumeAt: '' })
     } catch {
-      setSendError('Failed to send alert. Please try again.')
+      toast.error('Failed to send alert. Please try again.')
     } finally {
       setLoading(false)
     }
@@ -108,13 +107,6 @@ export default function DriverAlert() {
       <main className="max-w-2xl mx-auto px-4 py-8">
         <h1 className="font-display text-3xl font-bold text-navy mb-2">Send Alert</h1>
         <p className="text-sm text-navy/50 mb-6">Notify students about shuttle availability in real time.</p>
-
-        {sent && (
-          <div className="mb-4 bg-green-50 border border-success/30 text-success rounded-lg px-4 py-3 text-sm">
-            Alert sent to all students.
-            <button className="ml-2 underline" onClick={() => setSent(false)}>Send another</button>
-          </div>
-        )}
 
         {/* Quick action buttons */}
         <div className="grid grid-cols-3 gap-3 mb-6">
@@ -210,11 +202,6 @@ export default function DriverAlert() {
             />
           </div>
 
-          {sendError && (
-            <p className="text-sm text-error bg-red-50 border border-error/30 rounded-lg px-3 py-2">
-              {sendError}
-            </p>
-          )}
           <button
             type="submit"
             disabled={loading}

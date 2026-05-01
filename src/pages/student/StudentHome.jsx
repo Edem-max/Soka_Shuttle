@@ -4,6 +4,8 @@ import { db } from '../../lib/firebase'
 import { useAuth } from '../../context/AuthContext'
 import NavBar from '../../components/layout/NavBar'
 import SwipeToDismiss from '../../components/layout/SwipeToDismiss'
+import { ShuttleCardSkeleton } from '../../components/ui/Skeleton'
+import { useToast } from '../../context/ToastContext'
 
 const STATUS_COLORS = {
   active: 'bg-green-100 text-success border-success/30',
@@ -35,13 +37,14 @@ const STOP_LOCATIONS = [
 
 export default function StudentHome() {
   const { user, profile } = useAuth()
+  const toast = useToast()
   const [shuttles, setShuttles] = useState([])
+  const [shuttlesLoading, setShuttlesLoading] = useState(true)
   const [activeAlerts, setActiveAlerts] = useState([])
   const [dismissed, setDismissed] = useState(new Set())
   const [dismissedAnnouncements, setDismissedAnnouncements] = useState(new Set())
   const [showCrowdModal, setShowCrowdModal] = useState(false)
   const [crowdForm, setCrowdForm] = useState({ stop: STOP_LOCATIONS[0], count: '' })
-  const [crowdSent, setCrowdSent] = useState(false)
   const [crowdLoading, setCrowdLoading] = useState(false)
   const [crowdError, setCrowdError] = useState('')
 
@@ -50,6 +53,7 @@ export default function StudentHome() {
   useEffect(() => {
     const unsub1 = onSnapshot(collection(db, 'shuttles'), (snap) => {
       setShuttles(snap.docs.map((d) => ({ id: d.id, ...d.data() })))
+      setShuttlesLoading(false)
     })
     const unsub2 = onSnapshot(query(collection(db, 'alerts'), where('active', '==', true)), (snap) => {
       setActiveAlerts(snap.docs.map((d) => ({ id: d.id, ...d.data() })))
@@ -92,10 +96,11 @@ export default function StudentHome() {
         createdAt: serverTimestamp(),
         acknowledgedBy: null,
       })
-      setCrowdSent(true)
+      toast.success('Crowd report submitted ✓')
       setCrowdForm({ stop: STOP_LOCATIONS[0], count: '' })
+      setShowCrowdModal(false)
     } catch {
-      setCrowdError('Failed to send report. Please try again.')
+      toast.error('Failed to send report. Please try again.')
     } finally {
       setCrowdLoading(false)
     }
@@ -142,7 +147,10 @@ export default function StudentHome() {
               )}
             </div>
             <button
-              onClick={() => setDismissed((s) => new Set([...s, alert.id]))}
+              onClick={() => {
+                setDismissed((s) => new Set([...s, alert.id]))
+                toast.info('Notification dismissed')
+              }}
               className="ml-4 text-lg leading-none opacity-60 hover:opacity-100"
             >
               ×
@@ -155,7 +163,7 @@ export default function StudentHome() {
         <div className="flex items-start justify-between mb-1">
           <h1 className="font-display text-3xl font-bold text-navy">Shuttle Status</h1>
           <button
-            onClick={() => { setShowCrowdModal(true); setCrowdSent(false) }}
+            onClick={() => setShowCrowdModal(true)}
             className="flex items-center gap-1.5 bg-navy text-white text-sm font-medium px-4 py-2 rounded-lg hover:bg-navy/90 transition-colors"
           >
             <span className="text-base">🚏</span> Report Crowd
@@ -170,8 +178,17 @@ export default function StudentHome() {
         </p>
 
         {/* Shuttle cards */}
-        <div className="grid gap-4 sm:grid-cols-2">
-          {shuttles.length === 0 ? (
+        <div
+          className="grid gap-4 sm:grid-cols-2"
+          aria-busy={shuttlesLoading}
+          aria-label={shuttlesLoading ? 'Loading shuttle status…' : undefined}
+        >
+          {shuttlesLoading ? (
+            <>
+              <ShuttleCardSkeleton />
+              <ShuttleCardSkeleton />
+            </>
+          ) : shuttles.length === 0 ? (
             <p className="text-navy/40 col-span-2 text-sm">No shuttle data available.</p>
           ) : (
             shuttles.map((s) => (
@@ -209,20 +226,7 @@ export default function StudentHome() {
               <button onClick={() => setShowCrowdModal(false)} className="text-navy/40 hover:text-navy text-2xl leading-none">×</button>
             </div>
 
-            {crowdSent ? (
-              <div className="text-center py-4">
-                <p className="text-4xl mb-3">✅</p>
-                <p className="font-semibold text-navy">Report sent to drivers!</p>
-                <p className="text-sm text-navy/50 mt-1">They'll send the big van if needed.</p>
-                <button
-                  onClick={() => setShowCrowdModal(false)}
-                  className="mt-4 w-full bg-navy text-white py-2 rounded-lg font-medium"
-                >
-                  Done
-                </button>
-              </div>
-            ) : (
-              <form onSubmit={handleCrowdSubmit} className="space-y-4">
+            <form onSubmit={handleCrowdSubmit} className="space-y-4">
                 <div>
                   <label className="block text-sm font-medium text-navy mb-1">Your Stop Location</label>
                   <select
@@ -268,7 +272,6 @@ export default function StudentHome() {
                   {crowdLoading ? 'Sending…' : 'Notify Drivers'}
                 </button>
               </form>
-            )}
           </div>
         </div>
       )}
